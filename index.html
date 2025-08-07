@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nearest Parking - Trivandrum City Police</title>
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Local Fonts can be added if needed -->
+
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      color: rgb(240, 16, 16); /* Force all body text to be black */
+      background-image: url('pic.png'); /* Use local image */
+      background-size: cover;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-attachment: fixed;
+      position: relative;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 100%;
+      background-color: rgba(255, 255, 255, 0.85);
+      z-index: -1;
+    }
+
+    h2 {
+      color: #004085;
+      font-weight: bold;
+    }
+
+    .btn-success {
+      font-weight: bold;
+    }
+
+    .card {
+      border: none;
+      background-color: #f7f3f3;
+      transition: transform 0.2s;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .card-title {
+      font-size: 1.5rem;
+      color: #0d6efd;
+    }
+
+    .map-btn {
+      background-color: #0d6efd;
+      color: white;
+      font-weight: bold;
+    }
+
+    footer {
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      background-color: #343a40;
+      color: white;
+      text-align: center;
+      padding: 10px;
+      font-size: 14px;
+    }
+
+    #loading {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container py-5">
+    <div class="text-center mb-5">
+      <h2>Thiruvananthapuram City Police</h2><br>
+      <p class="text-muted">Click the button below to find the <strong>3 nearest parking spots</strong> from your current location.</p>
+      <button class="btn btn-success px-4 py-2" onclick="findNearest()">Find Nearest Parking</button>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div id="loading" class="text-center my-4">
+      <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+      <p class="mt-2 text-primary">Fetching your location and nearby parking spots...</p>
+    </div>
+
+    <!-- Results Section -->
+    <div id="results" class="row gy-4 justify-content-center"></div>
+  </div>
+
+  <footer>
+    Developed by Cyber Cell, Trivandrum City
+  </footer>
+
+  <script>
+    const parkingPlaces = [
+      { name: "Parking Lot A", address: "MG Road, Thiruvananthapuram", lat: 8.4875, lon: 76.9488, capacity: 4 },
+      { name: "Parking Lot B", address: "Technopark Campus, Thiruvananthapuram", lat: 8.5589, lon: 76.8760, capacity: 86 },
+      { name: "Parking Lot C", address: "Statue Junction, Thiruvananthapuram", lat: 8.4857, lon: 76.9492, capacity: 34 },
+      { name: "Parking Lot D", address: "East Fort, Thiruvananthapuram", lat: 8.4825, lon: 76.9503, capacity: 73 },
+      { name: "Parking Lot E", address: "Kowdiar, Thiruvananthapuram", lat: 8.5233, lon: 76.9565, capacity: 98 }
+    ];
+
+    function getDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function findNearest() {
+      const loadingDiv = document.getElementById("loading");
+      const resultDiv = document.getElementById("results");
+
+      loadingDiv.style.display = "block";
+      resultDiv.innerHTML = "";
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(function (position) {
+          const userLat = position.coords.latitude;
+          const userLon = position.coords.longitude;
+
+          parkingPlaces.forEach(p => {
+            p.distance = getDistance(userLat, userLon, p.lat, p.lon);
+          });
+
+          const nearest = parkingPlaces.sort((a, b) => a.distance - b.distance).slice(0, 3);
+
+          let html = "";
+          nearest.forEach(p => {
+            const mapLink = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`;
+            html += `
+              <div class="col-md-6 col-lg-4">
+                <div class="card h-100 shadow-sm">
+                  <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">${p.name}</h5>
+                    <p class="card-text text-muted">
+                      ${p.address}<br>
+                      <strong>Distance:</strong> ${p.distance.toFixed(2)} km<br>
+                      <strong>Capacity:</strong> ${p.capacity} vehicles
+                    </p>
+                    <a href="${mapLink}" target="_blank" class="btn map-btn mt-auto">Open in Google Maps</a>
+                  </div>
+                </div>
+              </div>
+            `;
+          });
+
+          resultDiv.innerHTML = html;
+          loadingDiv.style.display = "none";
+
+        }, function (error) {
+          loadingDiv.style.display = "none";
+          alert("Unable to access your location. Please enable GPS and try again.");
+        });
+      } else {
+        loadingDiv.style.display = "none";
+        alert("Geolocation is not supported by your browser.");
+      }
+    }
+  </script>
+</body>
+</html>
